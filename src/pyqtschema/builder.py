@@ -63,7 +63,9 @@ class WidgetBuilder(IBuilder):
         "integer": {"spin": widgets.SpinSchemaWidget, "text": widgets.TextSchemaWidget,
                     "range": widgets.IntegerRangeSchemaWidget,
                     "enum": widgets.EnumSchemaWidget},
-        "array": {"array": widgets.ArraySchemaWidget, "enum": widgets.EnumSchemaWidget},
+        "array": {"array": widgets.ArraySchemaWidget, "enum": widgets.EnumSchemaWidget,
+                  # many files at once with one multi-selection dialog (#20)
+                  "filepaths": widgets.FilepathsSchemaWidget},
         "enum": {"enum": widgets.EnumSchemaWidget},
         "anyOf": {"anyOf": widgets.AnyOfSchemaWidget, },
         "oneOf": {"enum": widgets.EnumSchemaWidget},

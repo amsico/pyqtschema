@@ -9,7 +9,7 @@ from .json_value import JsonSchemaWidget
 from .null import NullSchemaWidget
 from .nullable import NullableSchemaWidget
 from .numeric import SpinSchemaWidget, SpinDoubleSchemaWidget, IntegerRangeSchemaWidget
-from .paths import FilepathSchemaWidget, DirectoryPathSchemaWidget
+from .paths import FilepathSchemaWidget, FilepathsSchemaWidget, DirectoryPathSchemaWidget
 from .readonly import apply_read_only, set_widgets_read_only
 from .root import FormWidget
 from .text import TextSchemaWidget, TextAreaSchemaWidget, PasswordWidget
@@ -32,6 +32,7 @@ __all__ = [
     "SpinDoubleSchemaWidget",
     "IntegerRangeSchemaWidget",
     "FilepathSchemaWidget",
+    "FilepathsSchemaWidget",
     "DirectoryPathSchemaWidget",
     "apply_read_only",
     "set_widgets_read_only",
