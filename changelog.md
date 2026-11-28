@@ -1,6 +1,6 @@
 # Changelog
 
-### Unreleased
+### Version 0.3.1 (2026-11-29)
 
 * NEW: `"ui:widget": "filepaths"` on an array of paths - a list filled by one multi-selection file dialog
   (remove/clear, edit in place) instead of one row and dialog per file (#20). See `examples/files.py`
