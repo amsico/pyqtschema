@@ -1,12 +1,16 @@
-from collections import OrderedDict
+import logging
 from functools import partial
-from typing import Tuple, Dict
+from typing import TYPE_CHECKING, Tuple, Dict
 
 from qtpy.QtCore import Qt
-from qtpy.QtWidgets import QGroupBox, QWidget, QGridLayout, QLabel, QVBoxLayout, QComboBox, QHBoxLayout, QSizePolicy
+from qtpy.QtWidgets import QCheckBox, QGroupBox, QWidget, QGridLayout, QLabel, QSizePolicy
 
 from pyqtschema.widgets.base import SchemaWidgetMixin, state_property
-from pyqtschema.widgets.utils import iter_layout_widgets
+
+if TYPE_CHECKING:  # pragma: no cover
+    from pyqtschema.builder import WidgetBuilder
+
+logger = logging.getLogger(__name__)
 
 
 class ObjectSchemaWidget(SchemaWidgetMixin, QGroupBox):
@@ -22,12 +26,24 @@ class ObjectSchemaWidget(SchemaWidgetMixin, QGroupBox):
 
     @state.setter
     def state(self, state: dict):
+        # partial states only update the given properties; unknown keys (e.g.
+        # data of an older schema-version) are skipped instead of raising.
         for name, value in state.items():
-            self.widgets[name].state = value
+            widget = self.widgets.get(name)
+            if widget is None:
+                logger.warning("Ignoring unknown property %r for object %r", name, self.schema.get('title', ''))
+                continue
+            widget.state = value
 
     def handle_error(self, path: Tuple[str], err: Exception):
+        """Route ``err`` to the field at ``path[0]``; an empty path marks the whole object."""
+        if not path:
+            self._set_valid_state(err)
+            return
         name, *tail = path
-        self.widgets[name].handle_error(tail, err)
+        widget = self.widgets.get(name)
+        if widget is not None:
+            widget.handle_error(tuple(tail), err)
 
     def widget_on_changed(self, name: str, value):
         self.state[name] = value
@@ -64,7 +80,15 @@ class ObjectSchemaWidget(SchemaWidgetMixin, QGroupBox):
             widget.setDisabled(_disable)
 
             _row_index = layout.rowCount()
-            if widget.show_title() and _show_title:
+            _title = sub_schema.get("title", name)
+            # boolean fields: put the title on the checkbox itself so the shown
+            # label toggles the value and the check-indicator sits directly next
+            # to the text (a separate read-only QLabel would not be clickable).
+            if isinstance(widget, QCheckBox) and widget.show_title() and _show_title:
+                widget.setText(str(_title))
+                layout.addWidget(widget, _row_index, 0, 1, 2)
+                widget.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Minimum)
+            elif widget.show_title() and _show_title:
                 label = sub_schema.get("title", name)
                 _lbl = QLabel(label, parent=self)
                 _lbl.setHidden(_hide)
