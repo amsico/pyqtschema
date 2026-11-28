@@ -1,7 +1,37 @@
 # Changelog
 
-### Unreleased
+### Version 0.3.0 (2026-11-28)
 
+Highlights:
+
+* `SchemaWidget(schema, data)` - high-level form with state, validation and error highlighting
+* custom widgets via `WidgetRegistry` (by `ui:widget`, field path, `x-widget` or `$ref`), application data via `context`
+* pydantic v2 support (`pyqtschema[pydantic]`), nullable fields (`Optional[...]`), values of any type (`Any`)
+* `allOf` (#17), arbitrarily deep `$ref`-pointers (#18), objects without `properties` (#19)
+* the Qt binding is optional: PyQt5, PyQt6, PySide2 or PySide6 (#14, #15)
+* tested with Python 3.11 - 3.14 and PyQt5/PyQt6/PySide6 (GitHub Actions)
+
+Breaking changes:
+
+* PyQt5 is no longer installed automatically - install a binding yourself or with an extra, e.g.
+  `pip install pyqtschema[pyqt6]`
+* `VALID_COLOUR` is removed; invalid fields are marked with a red border (`INVALID_COLOUR` is the border colour)
+* `pyqtschema.pydantic_support` requires pydantic v2
+* number/integer spin boxes without `minimum` accept negative values (were clamped to `0`)
+
+All changes:
+
+* NEW: Qt bindings are optional extras (`pyqt5`, `pyqt6`, `pyside2`, `pyside6`) instead of a hard dependency on
+  PyQt5 (#14)
+* NEW: `allOf` - the branches are merged into one form: `properties`/`required` are united, bounds take the strictest
+  value, `enum`/`type` are intersected, the keys next to `allOf` (`title`, `default`, ...) win; conflicts that cannot
+  be merged are logged, validation still checks every branch (#17). `examples/all_of.py` shows the variants
+* NEW: validation errors of a form are shown in a read-only text field with a Copy button
+* FIX: errors of a whole array/object (wrong type, `required`, `additionalProperties`) mark the array/object itself
+  instead of crashing with `ValueError: not enough values to unpack`
+* FIX: unknown `format`/`ui:widget` values fall back to the default widget (logged) instead of failing
+* FIX: pydantic: `oneOf` with `const` + `title` alternatives is rendered as labelled enum, arrays without `items` get
+  an empty default (was a `KeyError`), checkboxes show their title as own label
 * NEW: `SchemaWidget(schema, data=None, ...)` - high-level form for a JSON-schema, optionally filled with (partial)
   data; `state`, `on_changed`, `errors()`/`is_valid()`/`show_errors()`, `set_read_only()`, `set_translator()`
 * NEW: `WidgetRegistry` - custom widgets per schema node, selected by `ui:widget`, field path, the schema-keyword
@@ -48,7 +78,7 @@
   not only `#/definitions/<name>` (was `ValueError: too many values to unpack`); unresolvable or external references
   raise `UnresolvableRefError` (a `ValueError`) with a clear message. `anyOf`-branches are validated against the root
   schema (references to `$defs`/deep pointers inside a branch work), the combo box shows the title of a referenced
-  branch. `examples/deep_ref.py` shows the variants
+  branch (#18). `examples/deep_ref.py` shows the variants
 * FIX: number/integer spin boxes without `minimum` accept negative values (were silently clamped to `0`); the default
   range is the full 32-bit range for integers and unbounded for numbers, integer schema-bounds beyond 32 bit are clamped
   (logged) instead of raising an `OverflowError`

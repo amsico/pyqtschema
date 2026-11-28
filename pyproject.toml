@@ -1,10 +1,8 @@
 [build-system]
-requires = [
-    "setuptools>=42",
-    "wheel",
-    "jsonschema",
-    "qtpy"
-]
+# setuptools>=77 is needed for SPDX license expressions and license_files
+# (PEP 639). The version is read statically from __version__.py, so no
+# runtime dependencies are required at build time.
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [tool.pytest.ini_options]
