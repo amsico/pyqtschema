@@ -11,16 +11,18 @@ from copy import deepcopy
 from pathlib import Path
 from json import load
 from typing import Any, Callable, Dict, Optional
+from urllib.parse import unquote
 
-from jsonschema.validators import validator_for, validate
+from jsonschema.validators import validator_for
 
 logger = logging.getLogger(__name__)
 
 #: A JSON-schema node as plain dict: either the root schema or any
 #: sub-schema of it (a property, an ``items`` entry, an ``anyOf`` branch, ...).
-#: A node may be a reference of the form ``{"$ref": "#/definitions/<name>", ...}``
-#: which points into the ``definitions`` of the root schema; keys next to
-#: ``$ref`` (``title``, ``description``, ``default``, ...) are called siblings.
+#: A node may be a local reference ``{"$ref": "#/<json-pointer>", ...}`` into the
+#: root schema - typically ``#/definitions/<name>`` or ``#/$defs/<name>``, but any
+#: JSON pointer works (``#/properties/files/items``, ``#/anyOf/0``, ``#``); keys
+#: next to ``$ref`` (``title``, ``description``, ``default``, ...) are called siblings.
 SchemaNode = Dict[str, Any]
 
 #: schema-keyword marking a node as nullable (set by :func:`normalize_schema`):
@@ -52,14 +54,55 @@ def is_ref(schema: dict):
     return '$ref' in schema
 
 
-class Schema:
-    """ Combines schema-related functionality """
+class UnresolvableRefError(ValueError):
+    """A ``$ref`` that cannot be resolved within the root schema."""
 
-    def __init__(self, schema: Dict, validator_cls=None):
+
+def resolve_pointer(document: Any, ref: str) -> Any:
+    """Resolve the local reference ``ref`` (``#`` + JSON pointer, RFC 6901) in ``document``.
+
+    ``#`` is the document itself, ``#/properties/files/items`` walks through
+    the keys (list entries by index).  ``~1``/``~0`` (escaped ``/``/``~``) and
+    percent-encoding are decoded.  External references (``other.json#/...``)
+    and plain-name fragments (``#foo``) are not supported.
+    """
+    if not isinstance(ref, str) or not ref.startswith('#'):
+        raise UnresolvableRefError(f"unsupported $ref {ref!r}: only local references ('#/...') are supported")
+    pointer = unquote(ref[1:])
+    if pointer == '':
+        return document
+    if not pointer.startswith('/'):
+        raise UnresolvableRefError(f"unsupported $ref {ref!r}: the fragment must be a JSON pointer ('#/...')")
+
+    node = document
+    for token in pointer[1:].split('/'):
+        token = token.replace('~1', '/').replace('~0', '~')
+        try:
+            if isinstance(node, list):
+                node = node[int(token)]
+            elif isinstance(node, dict):
+                node = node[token]
+            else:
+                raise KeyError(token)
+        except (KeyError, IndexError, ValueError):
+            raise UnresolvableRefError(f"unresolvable $ref {ref!r}: {token!r} not found") from None
+    return node
+
+
+class Schema:
+    """ Combines schema-related functionality
+
+    ``root``: the document ``$ref`` s are resolved against (default: ``schema``
+    itself).  Pass it for a sub-schema that still contains references into
+    its root schema (e.g. an ``anyOf``-branch).
+    """
+
+    def __init__(self, schema: Dict, validator_cls=None, root: Optional[Dict] = None):
         self.schema: Dict = schema
+        self.root: Dict = schema if root is None else root
 
         if validator_cls is None:
-            validator_cls = validator_for(schema)
+            validator_cls = validator_for(self.root)
         self.validator_cls = validator_cls
         self.check_schema()
 
@@ -68,15 +111,16 @@ class Schema:
 
     def is_valid_data(self, data):
         try:
-            validate(data, self.schema)
-            return True
+            return self.validator().is_valid(data)
         except Exception:
             return False
 
     def validator(self, schema: Dict = None):
+        """ a validator for ``schema`` (default: this schema) resolving ``$ref`` s against the root """
         if schema is None:
             schema = self.schema
-        return self.validator_cls(schema)
+        validator = self.validator_cls(self.root)
+        return validator if schema is self.root else validator.evolve(schema=schema)
 
     def resolve_schema(self, schema: SchemaNode) -> SchemaNode:
         """ resolve a reference node to the definition it points to
@@ -91,8 +135,9 @@ class Schema:
             if ident in seen:
                 break
             seen.add(ident)
-            _first, definition, key = ident.split('/')
-            target = self.schema[definition][key]
+            target = resolve_pointer(self.root, ident)
+            if not isinstance(target, dict):
+                raise UnresolvableRefError(f"$ref {ident!r} does not point to a schema (got {type(target).__name__})")
             siblings = {k: v for k, v in schema.items() if k != '$ref'}
             schema = {**target, **siblings} if siblings else target
 

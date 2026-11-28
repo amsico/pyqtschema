@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING, Dict, List
 
 from qtpy.QtWidgets import QWidget, QVBoxLayout, QComboBox, QGroupBox
 
+from ..registry import ref_name
 from ..schema import Schema
 from .base import state_property, SchemaWidgetMixin
 from .utils import iter_layout_widgets
@@ -14,20 +15,21 @@ CHECKER_KEY = 'checker'
 
 
 def _any_of_schema(schema: dict, widget_builder: 'WidgetBuilder') -> List[Schema]:
-    """ """
+    """ one checker-schema per anyOf-branch (to find the branch matching a state)
+
+    The branches may contain references into the root schema (``#/$defs/...``,
+    ``#/properties/...``), so they are validated against the builder's root.
+    """
+    root_schema = widget_builder.schema
     out = []
     for _any in schema['anyOf']:
         _schema = {'type': 'object',
                    'properties': {
-                       CHECKER_KEY: widget_builder.schema.resolve_schema(_any)
-                   },
-                   'definitions': widget_builder.schema.definitions(),
-                   "schema": {
-                       'additionalProperties': False,
+                       CHECKER_KEY: root_schema.resolve_schema(_any)
                    },
                    'additionalProperties': False,
                    }
-        out.append(Schema(_schema))
+        out.append(Schema(_schema, validator_cls=root_schema.validator_cls, root=root_schema.root))
 
     return out
 
@@ -75,7 +77,9 @@ class AnyOfSchemaWidget(SchemaWidgetMixin, QGroupBox):
         for sub_schema in schema.get('anyOf', []):
             try:  # TODO: Use BBuilderClass to unify the determination
                 name = sub_schema['$ref']
-                c_name = name.split('/')[-1]
+                # a deep reference (`#/properties/files/items`) has no meaningful
+                # last segment: prefer the title of the referenced schema
+                c_name = widget_builder.schema.resolve_schema(sub_schema).get('title') or ref_name(name)
             except KeyError:
                 c_name = name = sub_schema['type']
 

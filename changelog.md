@@ -44,6 +44,11 @@
 * `Schema.resolve_schema` merges the sibling keywords of a `$ref` (`title`, `description`, `default`) and follows
   nested references
 * `ObjectSchemaWidget.state` ignores unknown properties (logged) instead of raising a `KeyError`
+* FIX: `$ref` accepts any local JSON pointer (`#/properties/files/items`, `#/anyOf/0`, `#`, escaped `~1`/`~0`),
+  not only `#/definitions/<name>` (was `ValueError: too many values to unpack`); unresolvable or external references
+  raise `UnresolvableRefError` (a `ValueError`) with a clear message. `anyOf`-branches are validated against the root
+  schema (references to `$defs`/deep pointers inside a branch work), the combo box shows the title of a referenced
+  branch. `examples/deep_ref.py` shows the variants
 * FIX: number/integer spin boxes without `minimum` accept negative values (were silently clamped to `0`); the default
   range is the full 32-bit range for integers and unbounded for numbers, integer schema-bounds beyond 32 bit are clamped
   (logged) instead of raising an `OverflowError`
