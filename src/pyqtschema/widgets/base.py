@@ -43,6 +43,21 @@ class SchemaWidgetMixin:
 
         self._show_title: bool = kwargs.get('show_title', True)
         self.configure()
+        description = self.description_tooltip()
+        if description:  # keeps a tooltip `configure` set itself
+            self.setToolTip(description)
+
+    def description_tooltip(self) -> str:
+        """The tooltip of the field without validation error: the schema's ``description`` (#3).
+
+        ``"ui:tooltip"`` in the ui-schema replaces it (an empty string hides it).  Subclasses may
+        extend it with a usage hint.
+        """
+        ui_tooltip = (self.ui_schema or {}).get("ui:tooltip")
+        if ui_tooltip is not None:
+            return str(ui_tooltip)
+        description = self.schema.get("description") if isinstance(self.schema, dict) else None
+        return str(description) if description else ""
 
     def configure(self):
         pass
@@ -79,6 +94,9 @@ class SchemaWidgetMixin:
     def _set_valid_state(self, error: Exception = None):
         """Mark the field with a red border (and the message as tooltip) or unmark it.
 
+        The error message is shown in front of the description; without an error
+        the tooltip is the description again (see :meth:`description_tooltip`).
+
         A style sheet is used instead of the palette: styles like ``windows11``
         ignore the palette of input fields.  The rule only matches the widget
         itself (by the dynamic property), not its children; a style sheet the
@@ -91,7 +109,12 @@ class SchemaWidgetMixin:
         else:
             rule = f'*[{self.INVALID_PROPERTY}="true"] {{ border: 1px solid {self.INVALID_COLOUR}; }}'
             self.setStyleSheet(f"{own_sheet}\n{self._INVALID_MARKER}\n{rule}".lstrip())
-        self.setToolTip("" if error is None else getattr(error, "message", str(error)))
+        description = self.description_tooltip()
+        if error is None:
+            self.setToolTip(description)
+        else:
+            message = getattr(error, "message", str(error))
+            self.setToolTip(f"{message}\n\n{description}" if description else message)
 
     def is_marked_invalid(self) -> bool:
         """Whether the field is marked with a validation error."""

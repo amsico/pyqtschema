@@ -104,9 +104,6 @@ class JsonSchemaWidget(SchemaWidgetMixin, QPlainTextEdit):
         self.setFont(QFontDatabase.systemFont(QFontDatabase.FixedFont))
         self.setTabChangesFocus(True)
         self.setLineWrapMode(QPlainTextEdit.NoWrap)
-        description = self.schema.get("description")
-        if description:
-            self.setToolTip(str(description))
         self.grip = HeightGrip(self, min_height=self._height_for_rows(1))
         self.textChanged.connect(self._on_text_changed)
         self._fit_height()

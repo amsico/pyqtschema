@@ -95,9 +95,6 @@ class AnyOfSchemaWidget(SchemaWidgetMixin, QGroupBox):
             if 'title' in schema:
                 self.setTitle(schema['title'])
 
-            if 'description' in schema:
-                self.setToolTip(schema['description'])
-
             self.items_group.layout().addWidget(widget)
 
         self.select_combo.addItems(_combo_items)

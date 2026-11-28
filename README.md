@@ -61,6 +61,10 @@ checkbox in front of their widget: unchecked the value is `None`, checked it is 
 type (numbers, text, lists, enums, nested models). `""`/`[]` and `None` stay distinguishable. `normalize=False`
 renders the schema as given (the `null`-branch of an `anyOf` as a choice). See `examples/nullable.py`.
 
+An array of file paths (`List[Path]`) gets one row per file by default; with `{"ui:widget": "filepaths"}` in the
+ui-schema it is a list filled by one multi-selection file dialog instead - better for many files.
+See `examples/files.py`.
+
 ### WidgetBuilder (lower level)
 
 `SchemaWidget` is built on top of the `WidgetBuilder`, which creates the widget for a schema node and is handed to every

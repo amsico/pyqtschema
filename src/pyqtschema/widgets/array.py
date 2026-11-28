@@ -5,7 +5,7 @@ from qtpy.QtCore import Signal
 from qtpy.QtWidgets import QWidget, QHBoxLayout, QVBoxLayout, QPushButton, QStyle, QGroupBox
 
 from pyqtschema.widgets.base import SchemaWidgetMixin, state_property
-from pyqtschema.widgets.utils import iter_layout_widgets, is_concrete_schema
+from pyqtschema.widgets.utils import iter_layout_widgets, is_concrete_schema, plus_icon
 
 
 class ArrayControlsWidget(QWidget):
@@ -95,7 +95,7 @@ class ArraySchemaWidget(SchemaWidgetMixin, QGroupBox):
             self.setTitle(self.schema['title'])
 
         self.add_button = QPushButton()
-        self.add_button.setIcon(style.standardIcon(QStyle.SP_DialogOkButton))
+        self.add_button.setIcon(plus_icon(self.add_button))
         self.add_button.clicked.connect(lambda _: self.add_item())
 
         self.array_layout = QVBoxLayout()
