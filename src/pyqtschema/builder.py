@@ -38,10 +38,6 @@ def is_one_of_const(schema: dict):
         isinstance(alt, dict) and 'const' in alt for alt in alts)
 
 
-def is_all_of(schema: dict):
-    return 'allOf' in schema
-
-
 class IBuilder:
     """ Defines a builder-interface """
 
@@ -151,6 +147,11 @@ class WidgetBuilder(IBuilder):
         # remember the reference *before* resolving it: the definition name
         # selects registered custom widgets (see `WidgetRegistry.resolve`)
         ref = schema.get('$ref') if isinstance(schema, dict) else None
+        if ref is None and isinstance(schema, dict):
+            all_of = schema.get('allOf')
+            if isinstance(all_of, list) and len(all_of) == 1 and isinstance(all_of[0], dict):
+                # pydantic v1 wraps a referenced model in a single-branch allOf
+                ref = all_of[0].get('$ref')
         schema = self.schema.resolve_schema(schema)
 
         if is_nullable(schema):
@@ -182,12 +183,6 @@ class WidgetBuilder(IBuilder):
             schema_type = 'enum'
         elif is_any_of(schema):
             schema_type = 'anyOf'
-        elif is_all_of(schema):
-            # workaround for interesting allOf-pydantic behaviour
-            if len(schema.get('allOf', [])) == 1:
-                return self.create_widget(schema['allOf'][0], ui_schema, state=state, parent=parent)
-            else:
-                raise NotImplementedError('allOf is not supported')
         else:
             # no type and no combinator (pydantic `Any`, `{}`): any JSON value
             schema_type = 'any'

@@ -6,12 +6,15 @@
 * :func:`nullable_inner` - the editable (non-null) part of a nullable field.
 * :func:`translate_schema` - apply a translator to ``title``/``description``.
 """
+import logging
 from copy import deepcopy
 from pathlib import Path
 from json import load
 from typing import Any, Callable, Dict, Optional
 
 from jsonschema.validators import validator_for, validate
+
+logger = logging.getLogger(__name__)
 
 #: A JSON-schema node as plain dict: either the root schema or any
 #: sub-schema of it (a property, an ``items`` entry, an ``anyOf`` branch, ...).
@@ -27,6 +30,11 @@ NULLABLE_KEY = "x-nullable"
 #: keywords applying to every type: a branch with one of them cannot be merged
 #: into a ``"type": [<type>, "null"]``-list without changing the meaning
 _ALL_TYPE_KEYWORDS = ("enum", "const", "$ref", "anyOf", "oneOf", "allOf", "not", "if")
+
+#: lower bounds: the strictest (largest) value wins when merging ``allOf``
+_MERGE_MAX = ("minimum", "exclusiveMinimum", "minLength", "minItems", "minProperties")
+#: upper bounds: the strictest (smallest) value wins when merging ``allOf``
+_MERGE_MIN = ("maximum", "exclusiveMaximum", "maxLength", "maxItems", "maxProperties")
 
 
 def validate_schema_definition(schema: Dict):
@@ -88,7 +96,31 @@ class Schema:
             siblings = {k: v for k, v in schema.items() if k != '$ref'}
             schema = {**target, **siblings} if siblings else target
 
+        if isinstance(schema, dict) and isinstance(schema.get('allOf'), list):
+            schema = self._merge_all_of(schema)
+
         return schema
+
+    def _merge_all_of(self, schema: SchemaNode) -> SchemaNode:
+        """ merge the branches of ``allOf`` into a single node (for rendering)
+
+        Each branch is resolved first (references, nested ``allOf``).  Keys of
+        the node itself (``title``, ``default``, ...) take precedence over the
+        branches.  ``properties``/``required`` are united, bounds are
+        tightened, ``enum``/``type`` are intersected; a property (or
+        ``items``) defined by several branches becomes an ``allOf`` of its
+        definitions and is merged lazily when its widget is created.  Any
+        other conflicting keyword: the first branch wins.
+
+        Validation is not affected - it always uses the original schema.
+        """
+        merged: SchemaNode = {}
+        for branch in schema['allOf']:
+            if isinstance(branch, dict):
+                _merge_into(merged, self.resolve_schema(branch))
+        own = {k: v for k, v in schema.items() if k != 'allOf'}
+        _merge_into(merged, own, override=True)
+        return merged
 
     def definitions(self):
         return self.schema.get('definitions', {})
@@ -140,6 +172,62 @@ class Schema:
             return self._array_defaults(schema)
 
         return None
+
+
+def _merge_into(merged: SchemaNode, branch: SchemaNode, override: bool = False) -> None:
+    """ merge ``branch`` into ``merged`` (in place), see :meth:`Schema._merge_all_of`
+
+    ``override``: plain keywords of ``branch`` replace those of ``merged``
+    (used for the keys next to ``allOf``).
+    """
+    for key, value in branch.items():
+        if key not in merged:
+            merged[key] = deepcopy(value)
+            continue
+        current = merged[key]
+        if current == value:
+            continue
+
+        if key == 'properties' and isinstance(current, dict) and isinstance(value, dict):
+            for name, sub in value.items():
+                merged[key][name] = {'allOf': [current[name], sub]} if name in current else deepcopy(sub)
+        elif key == 'required' and isinstance(current, list) and isinstance(value, list):
+            merged[key] = current + [r for r in value if r not in current]
+        elif key in ('items', 'additionalProperties') and isinstance(current, dict) and isinstance(value, dict):
+            merged[key] = {'allOf': [current, deepcopy(value)]}
+        elif key == 'additionalProperties' and False in (current, value):
+            merged[key] = False
+        elif key in _MERGE_MAX and _is_number(current) and _is_number(value):
+            merged[key] = max(current, value)
+        elif key in _MERGE_MIN and _is_number(current) and _is_number(value):
+            merged[key] = min(current, value)
+        elif key == 'enum' and isinstance(current, list) and isinstance(value, list):
+            merged[key] = [v for v in current if v in value]
+        elif key == 'type':
+            merged[key] = _intersect_types(current, value)
+        elif override:
+            merged[key] = deepcopy(value)
+        elif key in ('anyOf', 'oneOf', 'not', 'if', 'pattern', 'const', 'format'):
+            logger.warning("allOf: conflicting %r in several branches is not supported for rendering; "
+                           "the first one is used (validation still checks all of them)", key)
+
+
+def _is_number(value) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def _intersect_types(current, value):
+    first = [current] if isinstance(current, str) else list(current)
+    second = [value] if isinstance(value, str) else list(value)
+    if 'number' in first and 'integer' in second:
+        first.append('integer')
+    if 'number' in second and 'integer' in first:
+        second.append('integer')
+    common = [t for t in first if t in second]
+    if not common:
+        logger.warning("allOf: the branches have no common type (%r, %r); using %r", current, value, current)
+        return current
+    return common[0] if len(common) == 1 else common
 
 
 Translator = Callable[[str], str]
