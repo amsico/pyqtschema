@@ -5,6 +5,8 @@
 * NEW: `"ui:widget": "filepaths"` on an array of paths - a list filled by one multi-selection file dialog
   (remove/clear, edit in place) instead of one row and dialog per file (#20). See `examples/files.py`
 * NEW: `maxLength` of strings limits the input of text, password and textarea widgets (#7)
+* NEW: the `description` of a field is the tooltip of every widget and of its label; a validation error is shown
+  in front of it and the description is restored when the error is cleared. `"ui:tooltip"` replaces it (#3)
 * CHANGE: the add button of arrays shows a plus (theme icon `list-add`, otherwise drawn) instead of the OK icon
 
 ### Version 0.3.0 (2026-11-28)

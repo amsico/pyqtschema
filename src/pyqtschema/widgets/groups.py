@@ -61,9 +61,6 @@ class ObjectSchemaWidget(SchemaWidgetMixin, QGroupBox):
         if 'title' in schema:
             self.setTitle(schema['title'])
 
-        if 'description' in schema:
-            self.setToolTip(schema['description'])
-
         # Populate rows
         widgets = {}
 
@@ -91,6 +88,9 @@ class ObjectSchemaWidget(SchemaWidgetMixin, QGroupBox):
             elif widget.show_title() and _show_title:
                 label = sub_schema.get("title", name)
                 _lbl = QLabel(label, parent=self)
+                # the description is shown on the label too, not only on the input field (#3)
+                _description = getattr(widget, "description_tooltip", None)
+                _lbl.setToolTip(_description() if callable(_description) else str(sub_schema.get("description", "")))
                 _lbl.setHidden(_hide)
                 _lbl.setDisabled(_disable)
 

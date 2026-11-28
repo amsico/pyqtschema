@@ -34,9 +34,6 @@ class CheckboxSchemaWidget(SchemaWidgetMixin, QCheckBox):
 
     def configure(self):
         self.setText(str(self.schema.get("title") or ""))
-        description = self.schema.get("description")
-        if description:
-            self.setToolTip(str(description))
         self.stateChanged.connect(lambda _: self.on_changed.emit(self.state))
 
 
@@ -68,9 +65,11 @@ class NullableCheckboxSchemaWidget(CheckboxSchemaWidget):
         self.stateChanged.connect(lambda _: self._update_text())
         self.setCheckState(Qt.PartiallyChecked)
         self._update_text()
+
+    def description_tooltip(self) -> str:
         hint = "partially checked: None"
-        description = self.schema.get("description")
-        self.setToolTip(f"{description}\n({hint})" if description else hint)
+        description = super().description_tooltip()
+        return f"{description}\n({hint})" if description else hint
 
     def _update_text(self) -> None:
         none = self._show_none and self.checkState() == Qt.PartiallyChecked
